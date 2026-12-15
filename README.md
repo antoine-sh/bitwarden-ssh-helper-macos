@@ -58,6 +58,7 @@ App Store version), and the Xcode command line tools.
    ```
    Host *
        IdentityAgent ~/.bw-ssh-helper/agent.sock
+       ForwardAgent ~/.bw-ssh-helper/agent.sock
    ```
 
    and this to your shell profile:
