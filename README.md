@@ -6,56 +6,28 @@ A macOS menu-bar app that sits in front of Bitwarden's SSH agent socket and asks
 
 Git fetches over SSH are signed without a prompt, so tools that poll remotes in the background stay quiet. A request counts as a fetch when the process asking is `ssh` running `git-upload-pack`, it names its host, and it is not forwarded. Pushes, commit signing and everything else still prompt, and a fetch never counts as an approval for later requests. Turn this off with "Allow git fetches without Touch ID" in the menu.
 
-## Requirements
+## Quick start
 
-- macOS 14 or later
-- Bitwarden desktop, the `.dmg` build (not the App Store build)
-- Xcode command line tools, Swift 5.9+
-
-## Build and install
-
-```
-make app       # builds build/BitwardenSSHHelper.app, ad-hoc signed
-make install   # copies it to /Applications, replacing any existing copy
+```bash
+make install
 ```
 
-## Setup
+Launch the app, add the lines from its "Setup instructions…" menu item to
+`~/.ssh/config` and your shell profile, set Bitwarden's "Ask for authorization
+when using SSH agent" to Never, then restart Bitwarden.
 
-Add to `~/.ssh/config`:
+Requires macOS 14+, the Bitwarden desktop `.dmg` build, and Swift 5.9+.
 
-```
-Host *
-    IdentityAgent ~/.bw-ssh-helper/agent.sock
+## Documentation
 
-# Only for hosts you forward the agent to (e.g. sudo with your key)
-Host myserver
-    ForwardAgent ~/.bw-ssh-helper/agent.sock
-```
+- [Installation](docs/installation.md): build, setup, verify, uninstall
+- [Usage](docs/usage.md): the prompt, the menu, remembered approvals, git fetches
+- [Security](docs/security.md): what it protects against and its known limits
+- [How it works](docs/how-it-works.md): request handling, session-bind, host names
+- [Development](docs/development.md): code layout, build and tests
 
-Add to your shell profile (GUI apps get it automatically):
+## Security in one line
 
-```
-export SSH_AUTH_SOCK=~/.bw-ssh-helper/agent.sock
-```
-
-In Bitwarden → Settings, set 'Ask for authorization when using SSH agent' to Never, enable Unlock with Touch ID, then quit and reopen Bitwarden once.
-
-## Verify it works
-
-1. Install and launch the app, set Bitwarden to Never, restart Bitwarden.
-2. `ssh-add -L` lists the Bitwarden keys, with no prompt.
-3. `ssh -T git@github.com` shows the Touch ID sheet "approve Terminal → ssh using '…' for github.com". Approve and it succeeds. Run it again within 5 minutes: no prompt, and the log shows "remembered".
-4. Lock the screen, unlock, run it again: you are prompted.
-5. Cancel the prompt: ssh fails with a permission or agent error, and the log shows "denied".
-6. Make a signed git commit (`git commit -S`): the prompt says "signing a git commit".
-7. In a repository with an SSH remote, `git fetch` succeeds with no prompt and the log shows "fetch"; `git push` still prompts.
-8. Quit Bitwarden, then `ssh-add -L` fails at once, and the menu-bar icon shows a warning triangle (`exclamationmark.triangle.fill`).
-9. Quit the companion, then `ssh -T git@github.com` finds no agent, and ssh does not use Bitwarden directly.
-
-## Security model
-
-This app is a convenience and a guardrail, not a security boundary. Any process running as your user can connect to Bitwarden's socket directly and sign without asking while the vault is unlocked. It does protect against abuse of a forwarded agent and makes every signature visible.
-
-Requests from OpenSSH clients older than 8.9 carry no host information: they show as "unknown host" and a forwarded request from such a client cannot be told apart from a local one.
-
-Anything running as you can launch `ssh` with a fetch command line and be signed without a prompt; turn off "Allow git fetches without Touch ID" if that matters to you. With SSH connection sharing (`ControlMaster`), a push can reuse a connection first opened for a fetch and will not prompt.
+This app is a convenience and a guardrail, not a security boundary: any
+process running as you can talk to Bitwarden's socket directly. See
+[Security](docs/security.md).
