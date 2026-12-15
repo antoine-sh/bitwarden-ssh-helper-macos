@@ -4,11 +4,14 @@ public struct ApprovalKey: Hashable, Sendable {
     public var keyBlob: Data
     public var target: Target
     public var originatingApp: String
+    /// An approval for a forwarded request covers only requests forwarded from the same host.
+    public var forwardedFrom: String?
 
     public init(_ c: SignContext) {
         keyBlob = c.keyBlob
         target = c.target
         originatingApp = c.requester.originatingApp
+        forwardedFrom = c.forwardedFrom
     }
 }
 

@@ -37,8 +37,9 @@ public actor ApprovalQueue {
             return .fetch
         }
         let key = ApprovalKey(context)
-        let forwarded = context.forwardedFrom != nil
-        if !forwarded && cache.isApproved(key) { return .remembered }
+        // Unverified origins all share one name, so one approval would cover any host.
+        let remembers = context.forwardedFrom != unknownOrigin
+        if remembers && cache.isApproved(key) { return .remembered }
 
         pendingCount += 1
         defer { pendingCount -= 1 }
@@ -51,9 +52,9 @@ public actor ApprovalQueue {
         // A caller that went away while waiting gets no prompt and no cached answer.
         if Task.isCancelled { return .denied }
         // An approval granted while this request waited covers it.
-        if !forwarded && cache.isApproved(key) { return .remembered }
+        if remembers && cache.isApproved(key) { return .remembered }
         let approved = await prompt(context)
-        if approved && !forwarded && !Task.isCancelled { cache.remember(key) }
+        if approved && remembers && !Task.isCancelled { cache.remember(key) }
         return approved ? .approved : .denied
     }
 

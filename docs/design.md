@@ -109,7 +109,9 @@ Context gathered for each sign request:
   `git-upload-pack ` (argv read with `KERN_PROCARGS2`), the request has a host
   and is not forwarded. Menu toggle "Allow git fetches without Touch ID",
   default on. Logged as "fetch".
-- **Forwarded requests:** never remembered; always prompt, labelled
+- **Forwarded requests:** remembered per origin host (the key also holds the
+  origin, so an approval never covers local requests or another host), except
+  when the origin is unknown; labelled
   "a forwarded request from host X, which says it is for host Y": the remote
   host sends the destination, so the prompt does not vouch for it.
 - **Client text in the prompt:** an SSHSIG namespace keeps only letters,
