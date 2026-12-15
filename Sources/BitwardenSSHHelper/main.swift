@@ -4,5 +4,10 @@ import Foundation
 FileHandle.standardError.write(Data("BitwardenSSHHelper runs on macOS only\n".utf8))
 exit(1)
 #else
-// Placeholder; replaced in Task 10.
+import SwiftUI
+
+// Top-level code runs on the main thread.
+MainActor.assumeIsolated {
+    BitwardenSSHHelperApp.main()
+}
 #endif
