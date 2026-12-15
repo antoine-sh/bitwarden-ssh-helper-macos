@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import ServiceManagement
 import os
@@ -165,4 +164,3 @@ final class AppModel: ObservableObject {
         }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 
 /// Calls `onLock` on the main queue when the screen locks or sleeps, the Mac sleeps,
@@ -36,4 +35,3 @@ private final class Handler: @unchecked Sendable {
     init(_ action: @escaping () -> Void) { self.action = action }
     func fire() { action() }
 }
-#endif

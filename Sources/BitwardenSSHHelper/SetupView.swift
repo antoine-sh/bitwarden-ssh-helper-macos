@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
 
@@ -42,4 +41,3 @@ private struct CopyBlock: View {
         }
     }
 }
-#endif

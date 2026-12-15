@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import CryptoKit
 import AgentCore
@@ -20,4 +19,3 @@ enum HostDescriber {
         return "SHA256:" + encoded
     }
 }
-#endif

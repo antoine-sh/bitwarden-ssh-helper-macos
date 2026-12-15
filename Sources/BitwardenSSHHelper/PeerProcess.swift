@@ -1,4 +1,3 @@
-#if os(macOS)
 import Darwin
 import AgentCore
 
@@ -35,4 +34,3 @@ private func executablePath(of pid: pid_t) -> String? {
     guard length > 0 else { return nil }
     return String(cString: buffer)
 }
-#endif
