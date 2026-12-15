@@ -30,6 +30,8 @@ struct MenuView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         }
+        Toggle("Allow git fetches without Touch ID",
+               isOn: Binding(get: { model.allowGitFetches }, set: { model.setAllowGitFetches($0) }))
         Button("Setup instructions…") {
             openWindow(id: SetupView.windowID)
             NSApp.activate()
