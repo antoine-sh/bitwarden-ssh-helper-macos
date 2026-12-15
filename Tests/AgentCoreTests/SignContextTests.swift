@@ -74,6 +74,28 @@ final class SignContextTests: XCTestCase {
         XCTAssertEqual(c.target, .host("github.com"))
     }
 
+    func testBindAfterAuthBindRefused() {
+        var state = ConnectionState()
+        XCTAssertTrue(state.record(bind(1, forwarding: false)))
+        XCTAssertFalse(state.record(bind(2, forwarding: false)))
+        XCTAssertEqual(state.destinationHostKey, Data([1]))
+    }
+
+    func testBindsCappedAt16() {
+        var state = ConnectionState()
+        for _ in 0..<16 { XCTAssertTrue(state.record(bind(2, forwarding: true))) }
+        XCTAssertFalse(state.record(bind(1, forwarding: false)))
+        XCTAssertEqual(state.destinationHostKey, Data([2]))
+    }
+
+    func testNamespaceSanitizedForDisplay() {
+        let ns = "x\" data\napprove " + String(repeating: "a", count: 100)
+        var w = SSHWriter(); w.writeString(Data(ns.utf8))
+        guard case .signature(let shown) = make(Data("SSHSIG".utf8) + w.data, ConnectionState()).target
+        else { return XCTFail("expected a signature target") }
+        XCTAssertEqual(shown, "x??data?approve?" + String(repeating: "a", count: 32) + "…")
+    }
+
     func testTargetLabels() {
         XCTAssertEqual(Target.host("h").label, "h")
         XCTAssertEqual(Target.unknownHost.label, "unknown host")
@@ -91,9 +113,9 @@ final class SignContextTests: XCTestCase {
         XCTAssertEqual(promptReason(ctx(.gitSigning)), "approve Cursor → ssh signing a git commit with 'GitHub'")
         XCTAssertEqual(promptReason(ctx(.signature(namespace: "file"))), "approve Cursor → ssh signing \"file\" data with 'GitHub'")
         XCTAssertEqual(promptReason(ctx(.host("github.com"), "build.example.com")),
-                       "approve a forwarded request from build.example.com to github.com using 'GitHub'")
-        XCTAssertEqual(promptReason(ctx(.unknownHost, "b")), "approve a forwarded request from b to an unknown host using 'GitHub'")
-        XCTAssertEqual(promptReason(ctx(.gitSigning, "b")), "approve a forwarded request from b to a git commit using 'GitHub'")
-        XCTAssertEqual(promptReason(ctx(.signature(namespace: "file"), "b")), "approve a forwarded request from b to \"file\" data using 'GitHub'")
+                       "approve a forwarded request from build.example.com, which says it is for github.com, using 'GitHub'")
+        XCTAssertEqual(promptReason(ctx(.unknownHost, "b")), "approve a forwarded request from b, which says it is for an unknown host, using 'GitHub'")
+        XCTAssertEqual(promptReason(ctx(.gitSigning, "b")), "approve a forwarded request from b, which says it is for a git commit, using 'GitHub'")
+        XCTAssertEqual(promptReason(ctx(.signature(namespace: "file"), "b")), "approve a forwarded request from b, which says it is for \"file\" data, using 'GitHub'")
     }
 }

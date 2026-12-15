@@ -83,8 +83,7 @@ private final class ProxySession {
             if let identities = try? parseIdentitiesAnswer(reply) { env.keyNames.update(identities) }
             return reply
         case .sessionBind(let bind):
-            state.record(bind)
-            return await forward(frame)
+            return state.record(bind) ? await forward(frame) : .failure
         case .sign(let keyBlob, let data, _):
             let context = makeSignContext(keyBlob: keyBlob, data: data, state: state, requester: requester,
                                           keyNames: env.keyNames, describeHost: env.describeHost,

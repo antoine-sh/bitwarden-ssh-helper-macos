@@ -148,6 +148,32 @@ final class ProxySessionTests: XCTestCase {
         XCTAssertFalse(upstream.sent.contains { $0.type == AgentMessageType.signRequest })
     }
 
+    func bindFrame(_ hostKey: UInt8, forwarding: Bool) -> AgentFrame {
+        var w = SSHWriter()
+        w.writeString(Data("session-bind@openssh.com".utf8))
+        w.writeString(Data([hostKey]))
+        w.writeString(Data([0]))
+        w.writeString(Data([0]))
+        w.writeBool(forwarding)
+        return AgentFrame(type: AgentMessageType.extension_, payload: w.data)
+    }
+
+    func testSecondAuthBindRefusedAndNotForwarded() async throws {
+        let upstream = FakeUpstream(identities: identitiesAnswer)
+        let (client, session) = start(makeEnv(approver: StubApprover(), upstream: upstream, recorder: Recorder()))
+
+        try await client.send(bindFrame(1, forwarding: false))
+        let first = await client.receive()
+        try await client.send(bindFrame(2, forwarding: false))
+        let second = await client.receive()
+        client.close()
+        await session.value
+
+        XCTAssertEqual(first?.type, AgentMessageType.success)
+        XCTAssertEqual(second, .failure)
+        XCTAssertEqual(upstream.sent, [bindFrame(1, forwarding: false)])
+    }
+
     func testAddIdentityRefused() async throws {
         let approver = StubApprover()
         let upstream = FakeUpstream(identities: identitiesAnswer)

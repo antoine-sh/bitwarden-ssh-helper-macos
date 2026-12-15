@@ -59,7 +59,7 @@ ssh / git / IDE ──► companion socket ──(approve)──► Bitwarden so
 |---|---|
 | Request identities (list keys) | Forwarded as is |
 | Sign request | Approval, then forwarded |
-| Extension `session-bind@openssh.com` | Recorded for context, forwarded |
+| Extension `session-bind@openssh.com` | Recorded for context, forwarded; refused after 16, or after a bind for authentication (as OpenSSH's agent does) |
 | Anything else (add/remove/lock) | Refused with `SSH_AGENT_FAILURE` |
 
 Context gathered for each sign request:
@@ -90,7 +90,10 @@ Context gathered for each sign request:
   5 / 15 min. All approvals are forgotten on screen lock, on sleep and on
   "Forget all approvals".
 - **Forwarded requests:** never remembered; always prompt, labelled
-  "Forwarded from host X → wants to reach host Y".
+  "a forwarded request from host X, which says it is for host Y": the remote
+  host sends the destination, so the prompt does not vouch for it.
+- **Client text in the prompt:** an SSHSIG namespace keeps only letters,
+  digits and `@._+-` (others become `?`) and is cut to 48 characters.
 - **Concurrency:** one prompt at a time; other requests queue. When an approval
   lands, queued requests it covers proceed without a prompt.
 - **Timeout:** a prompt unanswered after 60 seconds is denied. Cancel or Escape

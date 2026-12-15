@@ -23,7 +23,14 @@ public struct ConnectionState {
 
     public init() {}
 
-    public mutating func record(_ bind: SessionBind) { binds.append(bind) }
+    /// Same rules as OpenSSH's agent: at most 16 binds, and none after a bind for authentication.
+    /// Returns false, recording nothing, when `bind` breaks them.
+    @discardableResult
+    public mutating func record(_ bind: SessionBind) -> Bool {
+        guard binds.count < 16, binds.allSatisfy(\.isForwarding) else { return false }
+        binds.append(bind)
+        return true
+    }
 
     public var isForwarded: Bool { binds.contains { $0.isForwarding } }
     public var originHostKey: Data? { binds.first { $0.isForwarding }?.hostKey }
@@ -68,7 +75,7 @@ public func makeSignContext(keyBlob: Data, data: Data, state: ConnectionState, r
                             fingerprint: (Data) -> String) -> SignContext {
     let target: Target
     if let ns = sshsigNamespace(data) {
-        target = ns == "git" ? .gitSigning : .signature(namespace: ns)
+        target = ns == "git" ? .gitSigning : .signature(namespace: displaySafe(ns))
     } else if let key = state.destinationHostKey {
         target = .host(describeHost(key))
     } else {
@@ -77,6 +84,14 @@ public func makeSignContext(keyBlob: Data, data: Data, state: ConnectionState, r
     let origin = state.isForwarded ? state.originHostKey.map(describeHost) : nil
     return SignContext(keyBlob: keyBlob, keyLabel: keyNames.name(for: keyBlob) ?? fingerprint(keyBlob),
                        target: target, requester: requester, forwardedFrom: origin)
+}
+
+/// The client chooses the namespace, so keep it from reshaping the prompt: only
+/// letters, digits and `@._+-`, others become `?`, cut to 48 characters.
+private func displaySafe(_ text: String) -> String {
+    let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@._+-")
+    let cleaned = String(text.map { allowed.contains($0) ? $0 : "?" })
+    return cleaned.count > 48 ? cleaned.prefix(48) + "…" : cleaned
 }
 
 public func promptReason(_ c: SignContext) -> String {
@@ -88,7 +103,8 @@ public func promptReason(_ c: SignContext) -> String {
         case .gitSigning: text = "a git commit"
         case .signature(let ns): text = "\"\(ns)\" data"
         }
-        return "approve a forwarded request from \(origin) to \(text) using '\(c.keyLabel)'"
+        // The destination comes from the remote host, so the prompt reports it as a claim.
+        return "approve a forwarded request from \(origin), which says it is for \(text), using '\(c.keyLabel)'"
     }
     let chain = c.requester.chain.joined(separator: " → ")
     switch c.target {
