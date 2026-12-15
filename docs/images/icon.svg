@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="BitwardenSSHHelper icon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A6EF0"/>
+      <stop offset="1" stop-color="#1450C4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- shield -->
+  <path d="M256 84 L404 132 V250 C404 340 340 398 256 432 C172 398 108 340 108 250 V132 Z" fill="#fff"/>
+  <!-- terminal prompt ">_" -->
+  <path d="M182 206 L244 252 L182 298" fill="none" stroke="#175DDC" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M266 314 H332" stroke="#175DDC" stroke-width="30" stroke-linecap="round"/>
+</svg>
