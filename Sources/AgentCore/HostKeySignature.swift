@@ -1,12 +1,16 @@
 import Foundation
-import Crypto
-import _CryptoExtras
+import CryptoKit
 
 /// Whether `bind.signature` is its host key's signature over its session ID, the check OpenSSH's
-/// agent makes. Handles Ed25519, ECDSA P-256/384/521, and RSA of 2048 bits or more with SHA-256 or
-/// SHA-512. Anything else fails, host certificates and SHA-1 RSA included.
+/// agent makes. For a host certificate, the key it certifies signs.
 public func isValidSessionBind(_ bind: SessionBind) -> Bool {
-    (try? verify(signature: bind.signature, of: bind.sessionID, hostKey: bind.hostKey)) ?? false
+    isValidSignature(bind.signature, of: bind.sessionID, by: plainKey(fromCertificate: bind.hostKey) ?? bind.hostKey)
+}
+
+/// Whether `signature` (SSH format) is `key`'s signature over `data`. Handles plain Ed25519,
+/// ECDSA P-256/384/521, and RSA of 2048 bits or more with SHA-256 or SHA-512; anything else fails.
+func isValidSignature(_ signature: Data, of data: Data, by key: Data) -> Bool {
+    (try? verify(signature: signature, of: data, hostKey: key)) ?? false
 }
 
 private struct Unsupported: Error {}
@@ -45,19 +49,13 @@ private func verify(signature: Data, of data: Data, hostKey: Data) throws -> Boo
     case "ssh-rsa":
         let e = try magnitude(try key.readString())
         let n = try magnitude(try key.readString())
-        guard key.isAtEnd, sig.count <= n.count else { return false }
-        let publicKey = try _RSA.Signing.PublicKey(n: n, e: e)
-        guard publicKey.keySizeInBits >= 2048 else { return false }
+        guard key.isAtEnd, n.count >= 256, sig.count <= n.count, // 2048 bits or more
+              sigType == "rsa-sha2-256" || sigType == "rsa-sha2-512"
+        else { return false }
         // OpenSSH accepts a signature with its leading zero bytes dropped.
-        let padded = _RSA.Signing.RSASignature(rawRepresentation: Data(count: n.count - sig.count) + sig)
-        switch sigType {
-        case "rsa-sha2-256":
-            return publicKey.isValidSignature(padded, for: SHA256.hash(data: data), padding: .insecurePKCS1v1_5)
-        case "rsa-sha2-512":
-            return publicKey.isValidSignature(padded, for: SHA512.hash(data: data), padding: .insecurePKCS1v1_5)
-        default:
-            return false
-        }
+        let padded = Data(count: n.count - sig.count) + sig
+        return isValidRSASignature(padded, of: data, publicKeyDER: pkcs1PublicKeyDER(n: n, e: e),
+                                   sha512: sigType == "rsa-sha2-512")
 
     default:
         return false
@@ -76,4 +74,20 @@ private func ecdsaRaw(_ sig: Data, width: Int) throws -> Data {
 private func magnitude(_ mpint: Data) throws -> Data {
     if let first = mpint.first, first & 0x80 != 0 { throw Unsupported() }
     return Data(mpint.drop { $0 == 0 })
+}
+
+/// RSAPublicKey ::= SEQUENCE { modulus INTEGER, publicExponent INTEGER } (RFC 8017), in DER.
+func pkcs1PublicKeyDER(n: Data, e: Data) -> Data {
+    func length(_ count: Int) -> Data {
+        if count < 0x80 { return Data([UInt8(count)]) }
+        let bytes = withUnsafeBytes(of: count.bigEndian) { Data($0) }.drop { $0 == 0 }
+        return Data([0x80 | UInt8(bytes.count)]) + bytes
+    }
+    func integer(_ magnitude: Data) -> Data {
+        // A leading zero keeps the value positive (and encodes zero).
+        let body = (magnitude.first ?? 0x80) & 0x80 != 0 ? Data([0]) + magnitude : magnitude
+        return Data([0x02]) + length(body.count) + body
+    }
+    let content = integer(n) + integer(e)
+    return Data([0x30]) + length(content.count) + content
 }

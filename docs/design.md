@@ -79,8 +79,15 @@ Context gathered for each sign request:
   up in `~/.ssh/known_hosts` (non-hashed entries); otherwise the key's
   `SHA256:` fingerprint is shown. "Unknown host" when no bind proves it: none
   sent, a refused bind earlier on the connection, a forwarded hop that did not
-  bind onward, or a host key it cannot check (host certificates, SHA-1 RSA,
-  RSA under 2048 bits).
+  bind onward, or a host key it cannot check (SHA-1 RSA, RSA under 2048
+  bits).
+- **Host certificates:** the certified key must sign the session ID. The name
+  shown is the first principal covered by a `@cert-authority` line for the
+  certificate's CA, as `ssh` checks it: a host certificate, valid now, with no
+  critical options, its CA signature verified. The port in a `[host]:port`
+  pattern is not checked. Without a trusted CA, a plain line for the certified
+  key names it; else its fingerprint is shown. A key or CA marked `@revoked`
+  gets no name, and `RevokedHostKeys` files are not read.
 - **Git signing:** the data to sign is an SSHSIG blob with namespace `git`.
 - **Forwarded:** the `is_forwarding` flag of `session-bind`, kept even when
   that bind is refused (the flag is not signed, but claiming it only brings
@@ -124,11 +131,12 @@ Context gathered for each sign request:
 - One Swift package:
   - `AgentCore`: agent wire protocol, `session-bind` parsing and signature
     checks, SSHSIG parsing, approval memory, request queue. Plain Swift, no
-    AppKit; uses `swift-crypto` (CryptoKit on macOS, plus its RSA); built
-    test-first, with session-bind data recorded from OpenSSH 9.6.
+    AppKit; CryptoKit for signatures, the Security framework for RSA; built
+    test-first, with session-bind data and host certificates recorded from
+    OpenSSH 9.6.
   - `BitwardenSSHHelper`: the app: socket server, PID and process-tree lookup,
     `LAContext`, menu.
-- `swift test` runs the core's tests (also on Linux where a toolchain exists).
+- `swift test` runs the core's tests, on macOS.
   The app builds on macOS; `make app` bundles it and signs it ad hoc.
 - Personal use first, built from source.
 

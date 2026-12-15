@@ -80,6 +80,10 @@ public struct SSHReader {
         return value
     }
 
+    public mutating func readUInt64() throws -> UInt64 {
+        UInt64(try readUInt32()) << 32 | UInt64(try readUInt32())
+    }
+
     public mutating func readString() throws -> Data {
         let length = Int(try readUInt32())
         guard data.endIndex - offset >= length else { throw WireError.truncated }
