@@ -157,6 +157,26 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(final, 0)
     }
 
+    func testCancelledWaiterIsNotRememberedWhenCacheFilledMeanwhile() async {
+        let approver = StubApprover(answers: [true], delay: .milliseconds(100))
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)
+        let a = Task { await queue.decide(context(app: "Terminal")) }
+        var prompting = 0
+        for _ in 0..<50 where prompting < 1 {
+            prompting = await approver.callCount
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        let b = Task { await queue.decide(context(app: "Terminal")) }
+        var pending = 0
+        for _ in 0..<50 where pending < 2 {
+            pending = await queue.pendingCount
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        b.cancel()
+        let (_, decisionB) = await (a.value, b.value)
+        XCTAssertEqual(decisionB, .denied)
+    }
+
     func testCancelledQueuedRequestIsDeniedWithoutPrompt() async {
         let approver = StubApprover(answers: [true], delay: .milliseconds(100))
         let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)

@@ -5,7 +5,18 @@ final class RequesterTests: XCTestCase {
     func testTerminalChain() {
         let r = makeRequester(ancestorPathsLeafFirst: ["/usr/bin/ssh", "/usr/bin/git", "/bin/zsh",
             "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"])
-        XCTAssertEqual(r, Requester(originatingApp: "Terminal", chain: ["Terminal", "zsh", "git", "ssh"]))
+        XCTAssertEqual(r, Requester(originatingApp: "Terminal", chain: ["Terminal", "git", "ssh"]))
+    }
+    func testXcodeGitDoesNotCountAsAppAndLoginIsHidden() {
+        let r = makeRequester(ancestorPathsLeafFirst: ["/usr/bin/ssh",
+            "/Applications/Xcode.app/Contents/Developer/usr/bin/git", "/bin/zsh", "/usr/bin/login",
+            "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"])
+        XCTAssertEqual(r, Requester(originatingApp: "Terminal", chain: ["Terminal", "git", "ssh"]))
+    }
+    func testOnlyShellsKeepsLeaf() {
+        let r = makeRequester(ancestorPathsLeafFirst: ["/bin/zsh",
+            "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"])
+        XCTAssertEqual(r, Requester(originatingApp: "Terminal", chain: ["Terminal", "zsh"]))
     }
     func testNestedHelperAppUsesOutermostApp() {
         let r = makeRequester(ancestorPathsLeafFirst: ["/usr/bin/ssh",

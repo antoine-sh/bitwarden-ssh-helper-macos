@@ -46,3 +46,5 @@ In Bitwarden → Settings, set 'Ask for authorization when using SSH agent' to N
 ## Security model
 
 This app is a convenience and a guardrail, not a security boundary. Any process running as your user can connect to Bitwarden's socket directly and sign without asking while the vault is unlocked. It does protect against abuse of a forwarded agent and makes every signature visible.
+
+Requests from OpenSSH clients older than 8.9 carry no host information: they show as "unknown host" and a forwarded request from such a client cannot be told apart from a local one.

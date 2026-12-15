@@ -22,8 +22,8 @@ struct BitwardenSSHHelperApp: App {
     private func symbolName(_ status: AppModel.Status) -> String {
         switch status {
         case .ok: return "key.fill"
-        case .socketMissing: return "key.slash"
-        case .promptPending: return "key.radiowaves.forward.fill"
+        case .socketMissing, .listenFailed: return "exclamationmark.triangle.fill"
+        case .promptPending: return "touchid"
         }
     }
 }

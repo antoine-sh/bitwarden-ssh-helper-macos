@@ -44,6 +44,7 @@ struct MenuView: View {
         switch model.status {
         case .ok: return "Ready"
         case .socketMissing: return "Bitwarden socket not found — restart Bitwarden"
+        case .listenFailed: return "Cannot open agent socket ~/.bw-ssh-helper/agent.sock"
         case .promptPending: return "Waiting for approval…"
         }
     }

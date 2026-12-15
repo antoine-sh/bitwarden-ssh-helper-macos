@@ -9,7 +9,7 @@ private let logger = Logger(subsystem: "local.bitwarden-ssh-helper", category: "
 /// Wires the proxy together and holds the state the menu shows.
 @MainActor
 final class AppModel: ObservableObject {
-    enum Status { case ok, socketMissing, promptPending }
+    enum Status { case ok, socketMissing, listenFailed, promptPending }
 
     static let rememberChoices = [0, 1, 5, 15]
     private static let rememberMinutesKey = "rememberMinutes"
@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
     private let requestLog = RequestLog(capacity: 20)
     private var lockObserver: LockObserver?
     private var upstreamAvailable = true { didSet { updateStatus() } }
+    private var listenFailed = false { didSet { updateStatus() } }
     /// Prompts currently showing; a counter in case two ever overlap.
     private var pendingPrompts = 0 { didSet { updateStatus() } }
 
@@ -105,7 +106,7 @@ final class AppModel: ObservableObject {
             listener = try UnixSocket.listen(path: Paths.proxySocket.path)
         } catch {
             logger.error("Cannot listen on \(Paths.proxySocket.path, privacy: .public): \(String(describing: error), privacy: .public)")
-            upstreamAvailable = false
+            listenFailed = true
             return
         }
         let thread = Thread { Self.acceptLoop(listener: listener, env: env) }
@@ -117,7 +118,7 @@ final class AppModel: ObservableObject {
     private func startSocketCheck(path: String) {
         Task { [weak self] in
             while true {
-                if !FileManager.default.fileExists(atPath: path) { self?.upstreamAvailable = false }
+                self?.upstreamAvailable = FileManager.default.fileExists(atPath: path)
                 try? await Task.sleep(for: .seconds(10))
                 if self == nil { return }
             }
@@ -125,13 +126,17 @@ final class AppModel: ObservableObject {
     }
 
     private func updateStatus() {
+        let new: Status
         if pendingPrompts > 0 {
-            status = .promptPending
+            new = .promptPending
+        } else if listenFailed {
+            new = .listenFailed
         } else if !upstreamAvailable {
-            status = .socketMissing
+            new = .socketMissing
         } else {
-            status = .ok
+            new = .ok
         }
+        if new != status { status = new }
     }
 
     /// Runs `body` on the main actor, in the order the calls were made.
