@@ -26,6 +26,10 @@ Add to `~/.ssh/config`:
 ```
 Host *
     IdentityAgent ~/.bw-ssh-helper/agent.sock
+
+# Only for hosts you forward the agent to (e.g. sudo with your key)
+Host myserver
+    ForwardAgent ~/.bw-ssh-helper/agent.sock
 ```
 
 Add to your shell profile (GUI apps get it automatically):
