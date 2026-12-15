@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/icon.svg" width="128" height="128" alt=""></p>
+
 # BitwardenSSHHelper
 
 A macOS menu-bar app that sits in front of Bitwarden's SSH agent socket and asks for Touch ID before each signature. It shows which app and key are asking, which host the signature is for, and keeps a log of recent requests. Approvals can be remembered for 1, 5 or 15 minutes (default 5) and are forgotten on screen lock, sleep, or "Forget all approvals".
