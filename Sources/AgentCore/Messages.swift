@@ -78,3 +78,42 @@ public func sshsigNamespace(_ data: Data) -> String? {
     guard let ns = try? r.readString() else { return nil }
     return String(decoding: ns, as: UTF8.self)
 }
+
+public struct UserauthRequest: Equatable {
+    public var sessionID: Data
+    /// Present for `publickey-hostbound-v00@openssh.com`.
+    public var hostKey: Data?
+
+    public init(sessionID: Data, hostKey: Data?) {
+        self.sessionID = sessionID
+        self.hostKey = hostKey
+    }
+}
+
+/// Reads `data` as a public key userauth request for `keyBlob` (RFC 4252 §7), with the checks
+/// OpenSSH's agent makes; nil if it is not one.
+public func parseUserauthRequest(_ data: Data, keyBlob: Data) -> UserauthRequest? {
+    var r = SSHReader(data)
+    do {
+        let sessionID = try r.readString()
+        guard !sessionID.isEmpty,
+              try r.readByte() == 50, // SSH_MSG_USERAUTH_REQUEST
+              (try? r.readString()) != nil, // user
+              try r.readString() == Data("ssh-connection".utf8)
+        else { return nil }
+        let method = String(decoding: try r.readString(), as: UTF8.self)
+        guard try r.readBool(),
+              (try? r.readString()) != nil, // algorithm
+              try r.readString() == keyBlob
+        else { return nil }
+        var hostKey: Data?
+        switch method {
+        case "publickey": break
+        case "publickey-hostbound-v00@openssh.com": hostKey = try r.readString()
+        default: return nil
+        }
+        return r.isAtEnd ? UserauthRequest(sessionID: sessionID, hostKey: hostKey) : nil
+    } catch {
+        return nil
+    }
+}

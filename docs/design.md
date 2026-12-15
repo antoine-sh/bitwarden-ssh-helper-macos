@@ -59,7 +59,7 @@ ssh / git / IDE ──► companion socket ──(approve)──► Bitwarden so
 |---|---|
 | Request identities (list keys) | Forwarded as is |
 | Sign request | Approval, then forwarded |
-| Extension `session-bind@openssh.com` | Recorded for context, forwarded; refused after 16, or after a bind for authentication (as OpenSSH's agent does) |
+| Extension `session-bind@openssh.com` | Signature checked, recorded, forwarded; refused if the signature fails, after 16, after a bind for authentication, or if its session ID is already bound to another key (as OpenSSH's agent does) |
 | Anything else (add/remove/lock) | Refused with `SSH_AGENT_FAILURE` |
 
 Context gathered for each sign request:
@@ -71,12 +71,20 @@ Context gathered for each sign request:
   not count), else the top ancestor below launchd. The chain shown in the
   prompt hides `login` and shells, e.g. "Terminal → git → ssh".
 - **Host:** from the `session-bind@openssh.com` extension sent by modern
-  OpenSSH on the same connection. It carries the server's host *key*, so the
-  name is looked up in `~/.ssh/known_hosts` (non-hashed entries); otherwise
-  the key's `SHA256:` fingerprint is shown. "Unknown host" when no bind was
-  sent.
+  OpenSSH on the same connection. It carries the server's host *key*, the
+  session ID and the host's signature over it. The host is shown only when
+  that signature verifies and the data to sign is a userauth request for that
+  same session (and, for `publickey-hostbound`, that same host key); a userauth
+  request for another session is refused without a prompt. The name is looked
+  up in `~/.ssh/known_hosts` (non-hashed entries); otherwise the key's
+  `SHA256:` fingerprint is shown. "Unknown host" when no bind proves it: none
+  sent, a refused bind earlier on the connection, a forwarded hop that did not
+  bind onward, or a host key it cannot check (host certificates, SHA-1 RSA,
+  RSA under 2048 bits).
 - **Git signing:** the data to sign is an SSHSIG blob with namespace `git`.
-- **Forwarded:** the `is_forwarding` flag of `session-bind`.
+- **Forwarded:** the `is_forwarding` flag of `session-bind`, kept even when
+  that bind is refused (the flag is not signed, but claiming it only brings
+  more prompts). The origin is the host of the first bind, if it verified.
 - **Key name:** the key comment from the list response, else the fingerprint.
 
 ## Approval
@@ -114,8 +122,10 @@ Context gathered for each sign request:
 ## Build and tests
 
 - One Swift package:
-  - `AgentCore`: agent wire protocol, `session-bind` and SSHSIG parsing,
-    approval memory, request queue. Plain Swift, no AppKit; built test-first.
+  - `AgentCore`: agent wire protocol, `session-bind` parsing and signature
+    checks, SSHSIG parsing, approval memory, request queue. Plain Swift, no
+    AppKit; uses `swift-crypto` (CryptoKit on macOS, plus its RSA); built
+    test-first, with session-bind data recorded from OpenSSH 9.6.
   - `BitwardenSSHHelper`: the app: socket server, PID and process-tree lookup,
     `LAContext`, menu.
 - `swift test` runs the core's tests (also on Linux where a toolchain exists).
