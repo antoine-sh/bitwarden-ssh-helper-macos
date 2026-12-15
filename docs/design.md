@@ -69,7 +69,10 @@ Context gathered for each sign request:
   bundle (Terminal, iTerm2, Cursor, Tower), else the top ancestor below
   launchd.
 - **Host:** from the `session-bind@openssh.com` extension sent by modern
-  OpenSSH on the same connection; shown as "unknown host" when absent.
+  OpenSSH on the same connection. It carries the server's host *key*, so the
+  name is looked up in `~/.ssh/known_hosts` (non-hashed entries); otherwise
+  the key's `SHA256:` fingerprint is shown. "Unknown host" when no bind was
+  sent.
 - **Git signing:** the data to sign is an SSHSIG blob with namespace `git`.
 - **Forwarded:** the `is_forwarding` flag of `session-bind`.
 - **Key name:** the key comment from the list response, else the fingerprint.
