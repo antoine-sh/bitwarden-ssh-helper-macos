@@ -216,4 +216,74 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(log.entries.first?.app, "app24")
         XCTAssertEqual(log.entries.last?.app, "app5")
     }
+
+    func fetchContext(target: Target = .host("github.com"), forwardedFrom: String? = nil) -> SignContext {
+        SignContext(keyBlob: Data([1, 2, 3]), keyLabel: "GitHub", target: target,
+                    requester: Requester(originatingApp: "herdr", chain: ["herdr", "git", "ssh"], isGitFetch: true),
+                    forwardedFrom: forwardedFrom)
+    }
+
+    func testFetchApprovedWithoutPrompt() async {
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver, allowsGitFetch: { true })
+        let decision = await queue.decide(fetchContext())
+        XCTAssertEqual(decision, .fetch)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 0)
+    }
+
+    func testFetchNotRemembered() async {
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver, allowsGitFetch: { true })
+        let fetch = await queue.decide(fetchContext())
+        let push = await queue.decide(context(app: "herdr"))
+        XCTAssertEqual(fetch, .fetch)
+        XCTAssertEqual(push, .approved)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testFetchPromptsWhenDisabled() async {
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)
+        let decision = await queue.decide(fetchContext())
+        XCTAssertEqual(decision, .approved)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testFetchToggleReadEachTime() async {
+        final class Flag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = true
+            var get: Bool { lock.lock(); defer { lock.unlock() }; return value }
+            func set(_ v: Bool) { lock.lock(); defer { lock.unlock() }; value = v }
+        }
+        let flag = Flag()
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 0), approver: approver, allowsGitFetch: { flag.get })
+        let first = await queue.decide(fetchContext())
+        flag.set(false)
+        let second = await queue.decide(fetchContext())
+        XCTAssertEqual(first, .fetch)
+        XCTAssertEqual(second, .approved)
+    }
+
+    func testFetchWithoutHostPrompts() async {
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver, allowsGitFetch: { true })
+        let decision = await queue.decide(fetchContext(target: .unknownHost))
+        XCTAssertEqual(decision, .approved)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testForwardedFetchPrompts() async {
+        let approver = StubApprover(answers: [true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver, allowsGitFetch: { true })
+        let decision = await queue.decide(fetchContext(forwardedFrom: "jump"))
+        XCTAssertEqual(decision, .approved)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 1)
+    }
 }

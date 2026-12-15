@@ -62,6 +62,7 @@ struct MenuView: View {
         case .approved: outcome = "✓ approved"
         case .remembered: outcome = "✓ remembered"
         case .denied: outcome = "✗ denied"
+        case .fetch: outcome = "✓ fetch"
         }
         return "\(timeFormatter.string(from: entry.date))  \(entry.app)  \(entry.key) → \(entry.target)  \(outcome)"
     }

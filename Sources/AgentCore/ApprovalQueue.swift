@@ -7,6 +7,8 @@ public protocol Approver: Sendable {
 
 public enum Decision: Equatable, Sendable {
     case approved, remembered, denied
+    /// A git fetch, signed without a prompt and not remembered.
+    case fetch
 }
 
 /// Runs approval prompts strictly one at a time, in arrival order, with a timeout.
@@ -14,17 +16,26 @@ public actor ApprovalQueue {
     private let cache: ApprovalCache
     private let approver: Approver
     private let timeout: Duration
+    private let allowsGitFetch: @Sendable () -> Bool
     /// Completes when the most recently queued request has finished its turn.
     private var tail: Task<Void, Never>?
     public private(set) var pendingCount = 0
 
-    public init(cache: ApprovalCache, approver: Approver, timeout: Duration = .seconds(60)) {
+    /// `allowsGitFetch` is read for every request: when it returns true, a git fetch
+    /// to a known host that is not forwarded is approved without a prompt.
+    public init(cache: ApprovalCache, approver: Approver, timeout: Duration = .seconds(60),
+                allowsGitFetch: @escaping @Sendable () -> Bool = { false }) {
         self.cache = cache
         self.approver = approver
         self.timeout = timeout
+        self.allowsGitFetch = allowsGitFetch
     }
 
     public func decide(_ context: SignContext) async -> Decision {
+        if context.requester.isGitFetch, context.forwardedFrom == nil,
+           case .host = context.target, allowsGitFetch() {
+            return .fetch
+        }
         let key = ApprovalKey(context)
         let forwarded = context.forwardedFrom != nil
         if !forwarded && cache.isApproved(key) { return .remembered }
