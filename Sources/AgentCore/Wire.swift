@@ -1,6 +1,6 @@
 import Foundation
 
-public struct AgentFrame: Equatable {
+public struct AgentFrame: Equatable, Sendable {
     public var type: UInt8
     public var payload: Data
 
