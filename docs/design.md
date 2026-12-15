@@ -1,6 +1,6 @@
 # Bitwarden SSH approval proxy for macOS — design
 
-Status: agreed design, not yet implemented.
+Status: implemented; the macOS app is not yet verified on a Mac.
 
 ## Problem
 
@@ -65,9 +65,11 @@ ssh / git / IDE ──► companion socket ──(approve)──► Bitwarden so
 Context gathered for each sign request:
 
 - **Requester:** peer PID from the socket (`LOCAL_PEERPID`), its parent
-  chain, and the **originating app**: the nearest ancestor that is a `.app`
-  bundle (Terminal, iTerm2, Cursor, Tower), else the top ancestor below
-  launchd.
+  chain, and the **originating app**: the nearest ancestor whose path
+  contains `.app/Contents/MacOS/` (Terminal, iTerm2, Cursor, Tower; named
+  after the outermost `.app`, so tools inside Xcode.app and helper apps do
+  not count), else the top ancestor below launchd. The chain shown in the
+  prompt hides `login` and shells, e.g. "Terminal → git → ssh".
 - **Host:** from the `session-bind@openssh.com` extension sent by modern
   OpenSSH on the same connection. It carries the server's host *key*, so the
   name is looked up in `~/.ssh/known_hosts` (non-hashed entries); otherwise
@@ -99,7 +101,8 @@ Context gathered for each sign request:
 
 ## Menu
 
-- Icon states: ok, Bitwarden socket not found, prompt pending.
+- Status: ok, Bitwarden socket not found, cannot open the companion's own
+  agent socket, prompt pending.
 - Items: last 20 requests (time, app, key, host, approved / denied /
   remembered; in memory only), "Forget all approvals", remember duration,
   "Setup instructions…", "Launch at login", Quit.
