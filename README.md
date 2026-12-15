@@ -40,7 +40,7 @@ In Bitwarden → Settings, set 'Ask for authorization when using SSH agent' to N
 4. Lock the screen, unlock, run it again: you are prompted.
 5. Cancel the prompt: ssh fails with a permission or agent error, and the log shows "denied".
 6. Make a signed git commit (`git commit -S`): the prompt says "signing a git commit".
-7. Quit Bitwarden, then `ssh-add -L` fails at once, and the menu-bar icon shows `key.slash`.
+7. Quit Bitwarden, then `ssh-add -L` fails at once, and the menu-bar icon shows a warning triangle (`exclamationmark.triangle.fill`).
 8. Quit the companion, then `ssh -T git@github.com` finds no agent, and ssh does not use Bitwarden directly.
 
 ## Security model
