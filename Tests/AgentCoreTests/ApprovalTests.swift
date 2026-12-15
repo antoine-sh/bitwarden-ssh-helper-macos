@@ -83,10 +83,22 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(calls, 2)
     }
 
-    func testForwardedNeverRemembered() async {
+    func testForwardedRememberedPerOrigin() async {
+        let approver = StubApprover(answers: [true, true, true])
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)
+        let first = await queue.decide(context(forwardedFrom: "build.example.com"))
+        let again = await queue.decide(context(forwardedFrom: "build.example.com"))
+        let otherHost = await queue.decide(context(forwardedFrom: "other.example.com"))
+        let local = await queue.decide(context())
+        XCTAssertEqual([first, again, otherHost, local], [.approved, .remembered, .approved, .approved])
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 3)
+    }
+
+    func testForwardedFromUnknownOriginNeverRemembered() async {
         let approver = StubApprover(answers: [true])
         let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)
-        let ctx = context(forwardedFrom: "build.example.com")
+        let ctx = context(forwardedFrom: unknownOrigin)
         let first = await queue.decide(ctx)
         let second = await queue.decide(ctx)
         XCTAssertEqual(first, .approved)

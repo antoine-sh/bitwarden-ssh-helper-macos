@@ -110,6 +110,9 @@ public struct SignContext: Equatable, Sendable {
     }
 }
 
+/// `forwardedFrom` when the first bind of a forwarded connection did not verify.
+public let unknownOrigin = "an unknown host"
+
 /// Nil when the request contradicts the session bound on its connection: refuse it.
 public func makeSignContext(keyBlob: Data, data: Data, state: ConnectionState, requester: Requester,
                             keyNames: KeyNameStore, describeHost: (Data) -> String,
@@ -124,7 +127,7 @@ public func makeSignContext(keyBlob: Data, data: Data, state: ConnectionState, r
         case .contradicted: return nil
         }
     }
-    let origin = state.isForwarded ? state.originHostKey.map(describeHost) ?? "an unknown host" : nil
+    let origin = state.isForwarded ? state.originHostKey.map(describeHost) ?? unknownOrigin : nil
     return SignContext(keyBlob: keyBlob, keyLabel: keyNames.name(for: keyBlob) ?? fingerprint(keyBlob),
                        target: target, requester: requester, forwardedFrom: origin)
 }
