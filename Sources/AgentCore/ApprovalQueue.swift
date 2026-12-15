@@ -39,8 +39,10 @@ public actor ApprovalQueue {
 
         // An approval granted while this request waited covers it.
         if !forwarded && cache.isApproved(key) { return .remembered }
+        // A caller that went away while waiting gets no prompt.
+        if Task.isCancelled { return .denied }
         let approved = await prompt(context)
-        if approved && !forwarded { cache.remember(key) }
+        if approved && !forwarded && !Task.isCancelled { cache.remember(key) }
         return approved ? .approved : .denied
     }
 

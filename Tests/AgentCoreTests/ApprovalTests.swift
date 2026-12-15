@@ -157,6 +157,35 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(final, 0)
     }
 
+    func testCancelledQueuedRequestIsDeniedWithoutPrompt() async {
+        let approver = StubApprover(answers: [true], delay: .milliseconds(100))
+        let queue = ApprovalQueue(cache: ApprovalCache(duration: 300), approver: approver)
+        let a = Task { await queue.decide(context(app: "Terminal")) }
+        var prompting = 0
+        for _ in 0..<50 where prompting < 1 {
+            prompting = await approver.callCount
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(prompting, 1, "A must be prompting before B is queued")
+        let b = Task { await queue.decide(context(app: "Cursor")) }
+        var pending = 0
+        for _ in 0..<50 where pending < 2 {
+            pending = await queue.pendingCount
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        XCTAssertEqual(pending, 2)
+        b.cancel()
+        let (decisionA, decisionB) = await (a.value, b.value)
+        XCTAssertEqual(decisionA, .approved)
+        XCTAssertEqual(decisionB, .denied)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 1)
+        let after = await queue.pendingCount
+        XCTAssertEqual(after, 0)
+        let c = await queue.decide(context(app: "iTerm2"))
+        XCTAssertEqual(c, .approved)
+    }
+
     func testRequestLogCapacity() {
         let log = RequestLog()
         for i in 0..<25 {

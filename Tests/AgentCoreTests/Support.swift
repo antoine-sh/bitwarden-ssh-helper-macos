@@ -20,8 +20,8 @@ actor StubApprover: Approver {
         reasons.append(reason)
         if let delay {
             try? await Task.sleep(for: delay)
-            if Task.isCancelled { return false }
         }
+        if Task.isCancelled { return false }
         return answer
     }
 }
