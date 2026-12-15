@@ -89,6 +89,11 @@ Context gathered for each sign request:
   originating app)* for 5 minutes. The duration is set in the menu: Off / 1 /
   5 / 15 min. All approvals are forgotten on screen lock, on sleep and on
   "Forget all approvals".
+- **Git fetches:** a sign request is approved without a prompt, and not
+  remembered, when the socket peer is `ssh`, its last argument starts with
+  `git-upload-pack ` (argv read with `KERN_PROCARGS2`), the request has a host
+  and is not forwarded. Menu toggle "Allow git fetches without Touch ID",
+  default on. Logged as "fetch".
 - **Forwarded requests:** never remembered; always prompt, labelled
   "Forwarded from host X → wants to reach host Y".
 - **Concurrency:** one prompt at a time; other requests queue. When an approval

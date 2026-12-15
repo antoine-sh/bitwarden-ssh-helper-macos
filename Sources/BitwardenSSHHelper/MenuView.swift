@@ -30,6 +30,8 @@ struct MenuView: View {
             .pickerStyle(.inline)
             .labelsHidden()
         }
+        Toggle("Allow git fetches without Touch ID",
+               isOn: Binding(get: { model.allowGitFetches }, set: { model.setAllowGitFetches($0) }))
         Button("Setup instructions…") {
             openWindow(id: SetupView.windowID)
             NSApp.activate()
@@ -62,6 +64,7 @@ struct MenuView: View {
         case .approved: outcome = "✓ approved"
         case .remembered: outcome = "✓ remembered"
         case .denied: outcome = "✗ denied"
+        case .fetch: outcome = "✓ fetch"
         }
         return "\(timeFormatter.string(from: entry.date))  \(entry.app)  \(entry.key) → \(entry.target)  \(outcome)"
     }

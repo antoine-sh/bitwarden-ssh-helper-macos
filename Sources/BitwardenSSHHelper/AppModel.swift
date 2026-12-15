@@ -13,11 +13,13 @@ final class AppModel: ObservableObject {
 
     static let rememberChoices = [0, 1, 5, 15]
     private static let rememberMinutesKey = "rememberMinutes"
+    private static let allowGitFetchesKey = "allowGitFetches"
 
     @Published private(set) var status: Status = .ok
     @Published private(set) var log: [LogEntry] = []
     @Published private(set) var rememberMinutes: Int
     @Published private(set) var launchAtLogin: Bool
+    @Published private(set) var allowGitFetches: Bool
 
     private let defaults: UserDefaults
     private let cache: ApprovalCache
@@ -35,6 +37,7 @@ final class AppModel: ObservableObject {
         rememberMinutes = minutes
         cache = ApprovalCache(duration: TimeInterval(minutes * 60))
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        allowGitFetches = defaults.object(forKey: Self.allowGitFetchesKey) as? Bool ?? true
         start()
     }
 
@@ -48,6 +51,11 @@ final class AppModel: ObservableObject {
         cache.duration = TimeInterval(minutes * 60)
         defaults.set(minutes, forKey: Self.rememberMinutesKey)
         cache.forgetAll()
+    }
+
+    func setAllowGitFetches(_ allowed: Bool) {
+        allowGitFetches = allowed
+        defaults.set(allowed, forKey: Self.allowGitFetchesKey)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -83,8 +91,12 @@ final class AppModel: ObservableObject {
             }
         }
         let requestLog = self.requestLog
+        let defaults = self.defaults
+        let fetchKey = Self.allowGitFetchesKey
         let env = ProxyEnvironment(
-            queue: ApprovalQueue(cache: cache, approver: approver),
+            queue: ApprovalQueue(cache: cache, approver: approver, allowsGitFetch: {
+                defaults.object(forKey: fetchKey) as? Bool ?? true
+            }),
             keyNames: KeyNameStore(),
             describeHost: { HostDescriber.describe($0) },
             fingerprint: { HostDescriber.fingerprint($0) },

@@ -18,7 +18,20 @@ func peerRequester(fd: Int32) -> Requester {
         current = parent
         steps += 1
     }
-    return makeRequester(ancestorPathsLeafFirst: paths)
+    return makeRequester(ancestorPathsLeafFirst: paths, peerArguments: arguments(of: pid))
+}
+
+/// The process's argv, or `[]` if it cannot be read.
+private func arguments(of pid: pid_t) -> [String] {
+    var argMax: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    var maxMib: [Int32] = [CTL_KERN, KERN_ARGMAX]
+    guard sysctl(&maxMib, u_int(maxMib.count), &argMax, &size, nil, 0) == 0, argMax > 0 else { return [] }
+    var buffer = [UInt8](repeating: 0, count: Int(argMax))
+    var length = buffer.count
+    var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+    guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else { return [] }
+    return parseProcArgs(Array(buffer[..<length]))
 }
 
 private func parentPID(of pid: pid_t) -> pid_t? {
