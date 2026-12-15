@@ -1,9 +1,5 @@
 import Foundation
-#if canImport(Darwin)
 import Darwin
-#else
-import Glibc
-#endif
 
 /// Longest socket path accepted (macOS `sun_path` is 104 bytes including the NUL).
 public let maxSocketPathLength = 103
@@ -51,11 +47,7 @@ public enum UnixSocket {
     }
 
     private static func makeSocket() throws -> Int32 {
-        #if canImport(Darwin)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        #else
-        let fd = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
-        #endif
         if fd < 0 { throw posixError() }
         return fd
     }
@@ -65,9 +57,7 @@ public enum UnixSocket {
         guard bytes.count <= maxSocketPathLength else { throw UnixSocketError.pathTooLong }
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
-        #if canImport(Darwin)
         address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        #endif
         withUnsafeMutableBytes(of: &address.sun_path) { buffer in
             buffer.copyBytes(from: bytes)
         }
@@ -92,14 +82,8 @@ private func posixConnect(_ fd: Int32, _ address: UnsafePointer<sockaddr>, _ len
 }
 
 private func posixClose(_ fd: Int32) -> Int32 { close(fd) }
-/// Writing to a closed peer fails with EPIPE instead of raising SIGPIPE
-/// (MSG_NOSIGNAL here, SO_NOSIGPIPE on Darwin).
 private func posixSend(_ fd: Int32, _ bytes: UnsafeRawPointer, _ count: Int) -> Int {
-    #if canImport(Darwin)
     send(fd, bytes, count, 0)
-    #else
-    send(fd, bytes, count, Int32(MSG_NOSIGNAL))
-    #endif
 }
 
 private func posixError() -> POSIXError {
@@ -119,10 +103,9 @@ public final class FDChannel: MessageChannel, @unchecked Sendable {
 
     public init(fd: Int32) {
         self.fd = fd
-        #if canImport(Darwin)
+        // Writing to a closed peer then fails with EPIPE instead of raising SIGPIPE.
         var on: Int32 = 1
         _ = setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-        #endif
     }
 
     private var isClosed: Bool { lock.withLock { closed } }

@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 import AppKit
 import AgentCore
@@ -69,4 +68,3 @@ struct MenuView: View {
         return "\(timeFormatter.string(from: entry.date))  \(entry.app)  \(entry.key) → \(entry.target)  \(outcome)"
     }
 }
-#endif

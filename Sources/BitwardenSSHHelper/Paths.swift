@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import os
 
@@ -65,4 +64,3 @@ enum Paths {
         }
     }
 }
-#endif

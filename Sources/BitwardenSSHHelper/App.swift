@@ -1,4 +1,3 @@
-#if os(macOS)
 import SwiftUI
 
 /// Started from main.swift, so it carries no `@main`.
@@ -27,4 +26,3 @@ struct BitwardenSSHHelperApp: App {
         }
     }
 }
-#endif

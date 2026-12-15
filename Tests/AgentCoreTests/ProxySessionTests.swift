@@ -148,6 +148,72 @@ final class ProxySessionTests: XCTestCase {
         XCTAssertFalse(upstream.sent.contains { $0.type == AgentMessageType.signRequest })
     }
 
+    func bindFrame(_ payload: Data) -> AgentFrame {
+        AgentFrame(type: AgentMessageType.extension_, payload: payload)
+    }
+
+    func testSecondAuthBindRefusedAndNotForwarded() async throws {
+        let upstream = FakeUpstream(identities: identitiesAnswer)
+        let (client, session) = start(makeEnv(approver: StubApprover(), upstream: upstream, recorder: Recorder()))
+
+        try await client.send(bindFrame(Captured.ed25519Bind))
+        let first = await client.receive()
+        try await client.send(bindFrame(Captured.ecdsa256Bind))
+        let second = await client.receive()
+        client.close()
+        await session.value
+
+        XCTAssertEqual(first?.type, AgentMessageType.success)
+        XCTAssertEqual(second, .failure)
+        XCTAssertEqual(upstream.sent, [bindFrame(Captured.ed25519Bind)])
+    }
+
+    func signFrame(_ data: Data) -> AgentFrame {
+        var w = SSHWriter()
+        w.writeString(Captured.userKey)
+        w.writeString(data)
+        w.writeUInt32(0)
+        return AgentFrame(type: AgentMessageType.signRequest, payload: w.data)
+    }
+
+    func testForgedBindNotForwardedAndItsHostNotShown() async throws {
+        let approver = StubApprover(answers: [true])
+        let upstream = FakeUpstream(identities: identitiesAnswer)
+        let (client, session) = start(makeEnv(approver: approver, upstream: upstream, recorder: Recorder()))
+        var forged = Captured.ed25519Bind
+        forged[forged.endIndex - 2] ^= 1 // inside the signature
+
+        try await client.send(bindFrame(forged))
+        let bindReply = await client.receive()
+        try await client.send(signFrame(Captured.ed25519Userauth))
+        _ = await client.receive()
+        client.close()
+        await session.value
+
+        XCTAssertEqual(bindReply, .failure)
+        let reasons = await approver.reasons
+        XCTAssertEqual(reasons, ["approve Terminal → ssh using 'SHA256:abc' for an unknown host"])
+        XCTAssertFalse(upstream.sent.contains(bindFrame(forged)))
+    }
+
+    func testSignForAnotherSessionRefusedWithoutPrompt() async throws {
+        let approver = StubApprover(answers: [true])
+        let upstream = FakeUpstream(identities: identitiesAnswer)
+        let (client, session) = start(makeEnv(approver: approver, upstream: upstream, recorder: Recorder()))
+
+        try await client.send(bindFrame(Captured.ed25519Bind))
+        _ = await client.receive()
+        try await client.send(signFrame(Captured.ecdsa256Userauth))
+        let reply = await client.receive()
+        client.close()
+        await session.value
+
+        XCTAssertEqual(reply, .failure)
+        let calls = await approver.callCount
+        XCTAssertEqual(calls, 0)
+        XCTAssertFalse(upstream.sent.contains { $0.type == AgentMessageType.signRequest })
+    }
+
     func testAddIdentityRefused() async throws {
         let approver = StubApprover()
         let upstream = FakeUpstream(identities: identitiesAnswer)

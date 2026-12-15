@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import LocalAuthentication
 import AgentCore
@@ -33,4 +32,3 @@ private final class ContextBox: @unchecked Sendable {
     let context: LAContext
     init(_ context: LAContext) { self.context = context }
 }
-#endif

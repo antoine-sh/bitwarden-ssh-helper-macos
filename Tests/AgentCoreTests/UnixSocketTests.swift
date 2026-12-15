@@ -1,10 +1,6 @@
 import XCTest
 @testable import AgentCore
-#if canImport(Darwin)
 import Darwin
-#else
-import Glibc
-#endif
 
 final class UnixSocketTests: XCTestCase {
     private var directory: URL!
